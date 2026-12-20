@@ -1,0 +1,82 @@
+name: LocalMesh CI & Cross-Platform Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test-workspace:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run full workspace tests (IP guard, QUIC, small-file batch, parallel streams, 1-to-N P2P relay, FFI)
+        run: cargo test --workspace -- --nocapture
+
+  build-cli-and-webui:
+    needs: test-workspace
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: localmesh-linux-x86_64
+            bin: target/release/localmesh
+          - os: windows-latest
+            artifact: localmesh-windows-x86_64.exe
+            bin: target/release/localmesh.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p mesh-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.bin }}
+
+  build-desktop-tauri:
+    needs: test-workspace
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux WebKitGTK deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: cargo install tauri-cli --version "^2" --locked
+      - name: Build Tauri v2 Desktop App
+        working-directory: desktop/src-tauri
+        run: cargo tauri build
+
+  build-android-ffi:
+    needs: test-workspace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: cargo install cargo-ndk --locked
+      - name: Compile libmesh_ffi.so for Android ABIs
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+            -o android/app/src/main/jniLibs \
+            build --release -p mesh-ffi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: localmesh-android-jnilibs
+          path: android/app/src/main/jniLibs
