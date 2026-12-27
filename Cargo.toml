@@ -1,5 +1,7 @@
 [workspace]
 resolver = "2"
+# Build the GUI separately so core tests and Android builds need no desktop SDK.
+exclude = ["desktop/src-tauri"]
 members = [
     "crates/mesh-proto",
     "crates/mesh-core",
