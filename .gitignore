@@ -1,6 +1,7 @@
 /target
 /dist
 desktop/src-tauri/target
+desktop/src-tauri/gen/schemas/
 android/.gradle
 android/build
 android/app/build

@@ -2,6 +2,7 @@
 name = "localmesh-desktop"
 version = "0.1.0"
 edition = "2021"
+authors = ["liubendou"]
 license = "MIT"
 description = "LocalMesh Tauri v2 native tray desktop app for Linux and Windows (100% offline)"
 
